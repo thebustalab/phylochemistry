@@ -56,4 +56,13 @@ other=$(mktemp -d); git clone -q -b main "$T/github.git" "$other/o"
 out=$(pub --push); rc=$?
 check "diverged: exit 1" "$rc" "1"; has "diverged named" "$out" "diverged"
 
+# GitHub ahead of a stale bundle: refused, and named as stale rather than diverged.
+# First bring host2 level with GitHub (merge, then a commit so post-commit refreshes the bundle) and publish.
+git pull -q --no-rebase --no-edit "$T/github.git" main >/dev/null 2>&1; git commit -q --allow-empty -m level >/dev/null 2>&1
+out=$(pub --push); check "level again: push ok" "$?" "0"
+( cd "$other/o" && git pull -q --no-rebase --no-edit origin main >/dev/null 2>&1 \
+  && git -c user.email=1+t@users.noreply.github.com -c user.name=t commit -q --allow-empty -m ahead && git push -q origin main )
+out=$(pub --push); rc=$?
+check "GitHub ahead: exit 1" "$rc" "1"; has "named as ahead, not diverged" "$out" "AHEAD"
+
 [ $fail = 0 ] && echo "ALL PASS" || { echo "FAILURES"; exit 1; }

@@ -5,15 +5,17 @@
 # This repo's git home is host2, but GitHub is pushed from the Mac by the website's deploy.sh, and
 # Syncthing never carries .git/. So every commit rewrites a git bundle (the whole of `main`) into the
 # synced tree beside the repo; deploy.sh hands it to githooks/publish_from_bundle.sh, which pushes it.
-# Written to a temporary name and renamed, so Syncthing never ships a half-written bundle.
+# Written to a temporary file inside .git and renamed, so Syncthing never ships a half-written bundle.
 #
 # Install once per clone, from the repo root:
 #     ln -sf ../../githooks/post-commit .git/hooks/post-commit
 # Regression test: bash githooks/test_publish_from_bundle.sh
 
-top="$(git rev-parse --show-toplevel)" || exit 0
+# the MAIN checkout (not a `git worktree`), so the bundle always lands in the synced tree
+common="$(cd "$(git rev-parse --git-common-dir)" && pwd)" || exit 0
+top="$(dirname "$common")"
 out="$(dirname "$top")/phylochemistry_push.bundle"
-tmp="$(dirname "$top")/.phylochemistry_push.bundle.tmp"
+tmp="$common/push_bundle.tmp"   # inside .git (never synced), same filesystem, so the mv is atomic
 if git bundle create "$tmp" main >/dev/null 2>&1 && mv -f "$tmp" "$out"; then
     echo "post-commit: push bundle refreshed ($(git rev-parse --short main)); deploy.sh on the Mac publishes it"
 else

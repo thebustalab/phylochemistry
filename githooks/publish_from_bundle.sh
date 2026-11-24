@@ -74,8 +74,12 @@ if [ "$NEW" = "$REMOTE" ]; then
     say "phylochemistry: GitHub is up to date ($(git -C "$CLONE" rev-parse --short main))"
     exit 0
 fi
-git -C "$CLONE" merge-base --is-ancestor "$REMOTE" "$NEW" \
-    || fail "GitHub's main has commits host2's main does not (diverged). Resolve on host2; nothing pushed."
+if ! git -C "$CLONE" merge-base --is-ancestor "$REMOTE" "$NEW"; then
+    if git -C "$CLONE" merge-base --is-ancestor "$NEW" "$REMOTE"; then
+        fail "GitHub is AHEAD of the bundle (stale bundle still syncing, or a push from elsewhere). Nothing pushed; re-run in a minute."
+    fi
+    fail "GitHub's main has commits host2's main does not (diverged). Resolve on host2; nothing pushed."
+fi
 
 say "phylochemistry: $(git -C "$CLONE" rev-list --count "$REMOTE..$NEW") commit(s) to publish:"
 git -C "$CLONE" log --oneline "$REMOTE..$NEW" | head -15 | sed 's/^/     /'
@@ -86,7 +90,11 @@ for p in phylochemistry bustalab; do
 done
 
 case "$MODE" in
-    plan) exit 0 ;;
+    plan)
+        # catch a token that cannot push here before Proceed?, not after the site is live (runs the gate too)
+        chk=$(gitp -C "$CLONE" push --dry-run github main:main 2>&1) \
+            || { printf '%s\n' "$chk" | tail -8 | sed 's/^/     /'; fail "a test push was refused (token lacks thebustalab/phylochemistry, or the secret scan blocked)."; }
+        say "push access OK"; exit 0 ;;
     dry-run) say "[dry-run] git -C $CLONE push github main:main"; exit 0 ;;
 esac
 out=$(gitp -C "$CLONE" push github main:main 2>&1); rc=$?

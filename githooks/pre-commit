@@ -43,7 +43,8 @@ for pkg in phylochemistry bustalab; do
     if [ -z "$(git diff --cached --name-only -- "$pkg/R" "$pkg/data" "$pkg/inst" "$pkg/NAMESPACE")" ]; then
         continue
     fi
-    if git diff --cached -U0 -- "$desc" | command grep -q '^+Version:'; then
+    desc_diff=$(git diff --cached -U0 -- "$desc")   # captured: grep -q on a pipe can SIGPIPE git under pipefail
+    if printf '%s\n' "$desc_diff" | command grep -q '^+Version:'; then
         continue
     fi
     # `git commit <paths>` commits from a temporary next-index; a bump written there never reaches

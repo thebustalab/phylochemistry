@@ -95,8 +95,12 @@
 #' @export
 updatePhylochemistry <- function() {
     pkgs <- c("phylochemistry", if (requireNamespace("bustalab", quietly = TRUE)) "bustalab")
-    cran <- getOption("repos")[["CRAN"]]
-    if (is.null(cran) || identical(cran, "@CRAN@")) cran <- "https://cloud.r-project.org"
+    cran <- unname(getOption("repos")["CRAN"])
+    if (!length(cran) || is.na(cran) || identical(cran, "@CRAN@")) cran <- "https://cloud.r-project.org"
+    if (.Platform$OS.type == "windows" && "phylochemistry" %in% loadedNamespaces()) {
+        message("On Windows a loaded package can't be replaced. If the install fails, restart R ",
+                "(Session > Restart R) and run phylochemistry::updatePhylochemistry() before library(phylochemistry).")
+    }
     if (!requireNamespace("BiocManager", quietly = TRUE)) {
         utils::install.packages("BiocManager", repos = cran)
     }
