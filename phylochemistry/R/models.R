@@ -528,3 +528,86 @@
 
             }
 
+
+        #### scoreModel
+
+            # Lucas, 2026-11-25: one verb for judging a classifier on held-back cases, so students stop hand-writing
+            # sum(response == "yes" & predicted_class == "no") conditions (a swapped "yes"/"no" gave a silently wrong
+            # number). It re-calls each case from its probability at the cut-off, so moving the cut-off is one
+            # argument, and several cut-offs give one row each. Columns use the book's words (12d).
+            #' Score a classifier's predictions: the confusion-matrix counts, accuracy, precision and recall
+            #'
+            #' @param data The output of predictWithModel() for a logistic regression model: the cases, their true
+            #'   response and the model's probability column (probability_yes, or probability_<class>).
+            #' @param response The name of the column holding what really happened (for example "elliptical").
+            #' @param cutoff The probability at or above which a case is called yes. One number, or several to get
+            #'   one row per cut-off. Defaults to 0.5, the cut-off predictWithModel() uses for predicted_class.
+            #' @return A tibble with one row per cut-off: cutoff, caught (true positives), missed (false
+            #'   negatives), false_alarms (false positives), correct_no (true negatives), accuracy, precision
+            #'   (caught / (caught + false_alarms)) and recall (caught / (caught + missed)). Precision is NaN when
+            #'   nothing is called yes.
+            #' @export
+            scoreModel <- function(
+                data,
+                response,
+                cutoff = 0.5
+            ) {
+
+                ## Check the inputs
+                    if (!is.data.frame(data)) {
+                        stop("scoreModel() needs the output of predictWithModel() as its data.")
+                    }
+                    if (missing(response) || !is.character(response) || length(response) != 1) {
+                        stop("scoreModel() needs response = the name of the column holding what really happened, in quotes (for example response = \"elliptical\").")
+                    }
+                    if (!response %in% colnames(data)) {
+                        stop(paste0("scoreModel(): there is no column called ", response, " in the data."))
+                    }
+                    if (!is.numeric(cutoff) || length(cutoff) < 1 || any(is.na(cutoff)) || any(cutoff < 0 | cutoff > 1)) {
+                        stop("scoreModel(): cutoff should be a probability between 0 and 1, for example cutoff = 0.5.")
+                    }
+
+                ## Find the positive class and its probability column, the way predictWithModel() names it
+                    truth <- as.character(data[[response]])
+                    classes <- sort(unique(truth[!is.na(truth)]))
+                    prob_cols <- grep("^probability_", colnames(data), value = TRUE)
+                    if (length(classes) > 2) {
+                        stop(paste0("scoreModel() scores yes/no predictions, but ", response, " has more than two values."))
+                    }
+                    positive <- if ("yes" %in% tolower(classes)) {
+                        classes[tolower(classes) == "yes"]
+                    } else {
+                        sub("^probability_", "", intersect(prob_cols, paste0("probability_", classes)))
+                    }
+                    if (length(positive) != 1 || !paste0("probability_", positive) %in% prob_cols) {
+                        stop(paste0("scoreModel() could not find the probability column for ", response,
+                                    ". Run predictWithModel() on the data first, with a logistic regression model."))
+                    }
+                    probability <- data[[paste0("probability_", positive)]]
+                    keep <- !is.na(truth) & !is.na(probability)
+                    is_yes <- truth[keep] == positive
+                    probability <- probability[keep]
+
+                ## Count the four cells and the three summaries at each cut-off
+                    rows <- lapply(cutoff, function(cut) {
+                        called_yes <- probability >= cut
+                        caught <- sum(is_yes & called_yes)
+                        missed <- sum(is_yes & !called_yes)
+                        false_alarms <- sum(!is_yes & called_yes)
+                        correct_no <- sum(!is_yes & !called_yes)
+                        data.frame(
+                            cutoff = cut,
+                            caught = caught,
+                            missed = missed,
+                            false_alarms = false_alarms,
+                            correct_no = correct_no,
+                            accuracy = (caught + correct_no) / length(is_yes),
+                            precision = caught / (caught + false_alarms),
+                            recall = caught / (caught + missed)
+                        )
+                    })
+
+                ## Return
+                    return(as_tibble(do.call(rbind, rows)))
+
+            }
