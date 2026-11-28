@@ -22,4 +22,8 @@ else
     rm -f "$tmp"
     echo "post-commit: WARNING — could not refresh $out; deploy.sh will push an older main" >&2
 fi
+# An optional lab-local step kept outside this public repo (two levels up, if present): it gets the
+# checkout's top folder and must never fail the commit.
+local_step="$(dirname "$(dirname "$top")")/research/projects/mass_spectral_library/singleion_prototype/v8/tools/sync_host1_v8.sh"
+[ -x "$local_step" ] && "$local_step" "$(git rev-parse --show-toplevel)"
 exit 0
