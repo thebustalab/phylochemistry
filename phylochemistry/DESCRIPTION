@@ -1,6 +1,6 @@
 Package: phylochemistry
 Title: Chemical, Statistical and Sequence Analyses for Integrated Bioanalytical Chemistry
-Version: 1.0.3
+Version: 1.0.4
 Authors@R: person("Lucas", "Busta", email = "bust0037@d.umn.edu", role = c("aut", "cre"))
 Description: Data visualization helpers, statistics verbs, matrix analyses
     (principal components, clustering, distances, networks), predictive models,

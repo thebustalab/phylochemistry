@@ -1743,7 +1743,7 @@
                                 ## join back -- the annotation is already there. Do not "tidy" this into an
                                 ## unconditional join: that is the same mistake the dist/long branch made
                                 ## (~line 14605), which threw an NA-subscript error naming neither the
-                                ## argument nor the reason. Regression test: test_runMatrixAnalysis_dist.R
+                                ## argument nor the reason. Regression test: tests/testthat/test-runMatrixAnalysis-dist.R
                                 if( length(columns_w_sample_ID_info) == 1 ) {
                                 } else {
                                 clustering <-   right_join(
